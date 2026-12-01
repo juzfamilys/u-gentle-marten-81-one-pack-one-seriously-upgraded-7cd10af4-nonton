@@ -1,66 +1,79 @@
-"""One Pack, One Seriously Upgraded Bowl — a one-liner entry for make.fun.
+#!/usr/bin/env python3
+"""A one-line joke about an instant noodle that got ideas above its station.
 
-This program writes the entry line for the competition
-"u-gentle-marten-81-one-pack-one-seriously-upgraded-7cd10af4" into entry.txt,
-byte-for-byte with no trailing newline — exactly the text the
-grader is expected to read back, nothing added, nothing trimmed.
-
-Usage:
-    python3 main.py [--check]
-
-With --check it only validates the line and writes nothing.
-Otherwise it writes entry.txt into $MAKEFUN_OUTPUT_DIR (default /output).
-The line itself is one pack, one egg, and a suspicious amount of chilli.
-Only the Python standard library is used.
+The whole program is a single sentence, printed and saved. Running it with
+--check only inspects the sentence; running it plain writes it to entry.txt
+inside $MAKEFUN_OUTPUT_DIR (or /output when that variable is unset).
 """
 
+import argparse
 import os
 import sys
 
-ENTRY_LINE = (
-    "One pack, one egg, a suspicious amount of chilli, "
-    "and suddenly this instant noodle thinks it went to culinary school."
+SENTENCE = (
+    "One pack, one egg, a suspicious amount of chilli, and suddenly "
+    "this instant noodle thinks it went to culinary school."
 )
 
 MAX_LENGTH = 200
 
 
-def validate(line):
-    """Check the entry line against the competition's one-liner rules."""
-    problems = []
-    if not line.strip():
-        problems.append("line is blank")
-    if line != line.strip():
-        problems.append("line has leading or trailing whitespace")
-    if "\n" in line or "\r" in line:
-        problems.append("line must be a single line")
-    if len(line) > MAX_LENGTH:
-        problems.append("line is longer than %d characters" % MAX_LENGTH)
-    if "  " in line:
-        problems.append("line contains a double space")
-    if not line.endswith("."):
-        problems.append("line must end with a full stop")
-    return problems
+def find_flaws(text):
+    """Return a list of everything wrong with the sentence, empty if fine."""
+    flaws = []
+    if not text:
+        flaws.append("empty")
+    if text != text.strip():
+        flaws.append("leading or trailing whitespace")
+    if "\n" in text or "\r" in text:
+        flaws.append("spans more than one line")
+    if len(text) > MAX_LENGTH:
+        flaws.append("longer than %d characters" % MAX_LENGTH)
+    if "  " in text:
+        flaws.append("contains a double space")
+    if not text.endswith("."):
+        flaws.append("does not end with a full stop")
+    return flaws
 
 
-def main(argv):
-    check_only = "--check" in argv
-    problems = validate(ENTRY_LINE)
-    if problems:
-        for problem in problems:
-            print("invalid: %s" % problem, file=sys.stderr)
+def destination_folder():
+    """Where entry.txt goes: $MAKEFUN_OUTPUT_DIR, falling back to /output."""
+    return os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+
+
+def save_sentence(text):
+    folder = destination_folder()
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "entry.txt")
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        # No trailing newline: the file holds exactly the sentence, nothing more.
+        handle.write(text)
+    return path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Write the noodle one-liner.")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="only validate the sentence, do not write entry.txt",
+    )
+    args = parser.parse_args(argv)
+
+    flaws = find_flaws(SENTENCE)
+    if flaws:
+        for flaw in flaws:
+            print("invalid: %s" % flaw, file=sys.stderr)
         return 1
-    if check_only:
-        print("OK: %d chars" % len(ENTRY_LINE))
+
+    if args.check:
+        print("ok: %d characters" % len(SENTENCE))
         return 0
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "wb") as handle:
-        handle.write(ENTRY_LINE.encode("utf-8"))
-    print("wrote %s (%d chars)" % (path, len(ENTRY_LINE)))
+
+    path = save_sentence(SENTENCE)
+    print("wrote %s" % path)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())
